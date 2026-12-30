@@ -1805,12 +1805,13 @@ dependencies = [
 
 [[package]]
 name = "leafmd"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "fontdb",
  "notify",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

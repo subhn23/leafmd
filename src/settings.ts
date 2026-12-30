@@ -12,6 +12,8 @@ export const PAGE_WIDTHS = { narrow: '720px', medium: '960px', wide: '1280px', f
 
 export const DEFAULTS = {
   bodyFont: '', headingFont: '', codeFont: '', uiFont: '',
+  /** Id of an installed VS Code icon theme, or the path of an imported one; empty for built-in. */
+  iconTheme: '',
   fontSize: 16, lineHeight: 1.6,
   pageWidth: 'full' as keyof typeof PAGE_WIDTHS, pagePadding: 40,
   themeElements: true, headingScale: 1, headingRule: true, boldHighlight: false,

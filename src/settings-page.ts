@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { DEFAULTS, ELEMENTS, type Settings } from './settings';
 import { compact } from './ui';
+import { isThemeFile, type InstalledIconTheme } from './icon-theme';
 
 interface Font { name: string; mono: boolean; }
 
@@ -10,7 +11,8 @@ type Control =
   | { key: Key; label: string; kind: 'switch' }
   | { key: Key; label: string; kind: 'slider'; min: number; max: number; step: number; unit?: string }
   | { key: Key; label: string; kind: 'select'; options: [string, string][] }
-  | { key: Key; label: string; kind: 'font'; monoFirst?: boolean };
+  | { key: Key; label: string; kind: 'font'; monoFirst?: boolean }
+  | { key: Key; label: string; kind: 'icons' };
 
 const SECTIONS: [string, Control[]][] = [
   ['Text', [
@@ -45,6 +47,7 @@ const SECTIONS: [string, Control[]][] = [
     { key: 'printNumbers', label: 'Page numbers', kind: 'switch' },
   ]],
   ['Files', [
+    { key: 'iconTheme', label: 'File icons', kind: 'icons' },
     { key: 'reopenFolder', label: 'Reopen the last folder', kind: 'switch' },
     { key: 'showAllFiles', label: 'Show non-Markdown files', kind: 'switch' },
     { key: 'liveReload', label: 'Reload when a file changes', kind: 'switch' },
@@ -59,6 +62,7 @@ export interface SettingsHost {
   themeColor(key: string): string;
   pickTheme(): void;
   importTheme(): void;
+  importIconTheme(): Promise<void>;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) =>
@@ -73,6 +77,7 @@ function su(tag: string, attrs: Record<string, string>, text = ''): any {
 
 export class SettingsPage {
   private fonts: Font[] | undefined;
+  private iconThemes: InstalledIconTheme[] = [];
 
   constructor(private root: HTMLElement, private host: SettingsHost) {}
 
@@ -87,6 +92,7 @@ export class SettingsPage {
   async toggle() {
     if (this.open) return this.close();
     this.root.hidden = false;
+    this.iconThemes = await invoke<InstalledIconTheme[]>('list_icon_themes').catch(() => []);
     this.fonts ??= await invoke<Font[]>('list_fonts').catch(() => []);
     this.draw();
   }
@@ -114,7 +120,13 @@ export class SettingsPage {
       return row;
     }
     let options: [string, string][];
-    if (c.kind === 'font') {
+    if (c.kind === 'icons') {
+      options = [['default', 'Built-in'], ...this.iconThemes.map((t): [string, string] => [t.id, t.label])];
+      if (value && !this.iconThemes.some((t) => t.id === value)) {
+        const name = value as string;
+        options.push([name, isThemeFile(name) ? `Imported: ${name.split(/[\\/]/).pop()}` : `Not installed: ${name}`]);
+      }
+    } else if (c.kind === 'font') {
       const fonts = [...this.fonts!].sort((a, b) => (c.monoFirst ? Number(b.mono) - Number(a.mono) : 0));
       const names = fonts.map((f) => f.name);
       // A saved font that has since been removed stays listed.
@@ -178,6 +190,11 @@ export class SettingsPage {
       const section = make('section');
       section.append(make('h3', { textContent: title }), ...controls.map((c) => this.control(c)));
       if (title === 'Headings and emphasis') section.append(...this.colorRows());
+      if (title === 'Files') {
+        const icons = su('su-button', { kind: 'ghost' }, 'Import an icon theme file');
+        icons.addEventListener('click', () => void this.host.importIconTheme().then(() => this.draw()));
+        section.append(icons);
+      }
       return section;
     });
 

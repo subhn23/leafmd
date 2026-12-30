@@ -69,10 +69,14 @@ export class LeafTree extends SuTree {
     button svg { flex: none; opacity: .85; }
     button.quiet:hover:not(:disabled) { background: var(--hover-bg); }
     button[aria-current=true], button[aria-current=true]:hover:not(:disabled) { background: var(--selected-bg); color: var(--selected-fg); }
-    button.dim { opacity: .55; }
-    .gap { width: 15px; flex: none; }`;
+    button.dim span { opacity: .6; }
+    .gap { width: 15px; flex: none; }
+    .ico { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; font-style: normal; font-weight: normal; line-height: 16px; -webkit-font-smoothing: antialiased; }
+    .mask { background: currentColor; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }`;
 
   data: TreeNode[] = [];
+  /** A VS Code icon theme, when one is chosen. */
+  iconSet?: { hidesArrows: boolean; html(name: string, folder: boolean, open: boolean): string | undefined };
   declare _open: Set<string>;
   declare _selected: string;
   declare update: () => void;
@@ -84,8 +88,8 @@ export class LeafTree extends SuTree {
       return `<li role="none"><button type="button" role="treeitem" class="quiet${n.folder || n.openable ? '' : ' dim'}"
         data-key="${esc(n.id)}" title="${esc(n.id)}" style="padding-left:${6 + depth * 12}px"
         aria-current="${n.id === this._selected}" ${n.folder ? `aria-expanded="${open}"` : ''}>
-        ${n.folder ? svg(open ? 'chevron-down' : 'chevron-right') : '<i class="gap"></i>'}
-        ${svg(n.folder ? (open ? 'folder-open' : 'folder') : fileIcon(n.label))}<span>${esc(n.label)}</span></button>
+        ${this.iconSet?.hidesArrows ? '' : n.folder ? svg(open ? 'chevron-down' : 'chevron-right') : '<i class="gap"></i>'}
+        ${this.iconSet?.html(n.label, n.folder, open) ?? svg(n.folder ? (open ? 'folder-open' : 'folder') : fileIcon(n.label))}<span>${esc(n.label)}</span></button>
         ${open && n.children ? this.items(n.children, depth + 1) : ''}</li>`;
     }).join('')}</ul>`;
   }

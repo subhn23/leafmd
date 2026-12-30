@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod icons;
 mod pdf;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -235,6 +236,8 @@ fn main() {
             watch_file,
             list_dir,
             list_fonts,
+            icons::list_icon_themes,
+            icons::read_icon,
             is_dir,
             watch_folder,
             pdf::export_pdf,

@@ -15,6 +15,7 @@ import { cssVars, loadVsCodeTheme, resolvePath, type VsTheme } from './theme';
 import { slugify } from './markdown';
 import { loadSettings, settingsVars, type ElementKey, type Settings } from './settings';
 import { SettingsPage } from './settings-page';
+import { IconSet, iconThemePath } from './icon-theme';
 import { toHex } from './elements';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -172,6 +173,8 @@ async function applyTheme(value: string, remember: boolean) {
   }
   if (remember) store('theme', value);
   await render();
+  // Icon themes have separate icons for light color themes.
+  tree.update();
   settingsPage.draw();
 }
 
@@ -371,8 +374,45 @@ content.addEventListener('click', (event) => {
 });
 content.addEventListener('auxclick', (event) => event.preventDefault());
 
+const tree = $('tree') as unknown as LeafTree & { update(): void };
+let iconRequest = 0;
+
+async function applyIconTheme() {
+  const id = ++iconRequest;
+  const path = settings.iconTheme;
+  let set: IconSet | undefined;
+  if (path) {
+    try {
+      set = await IconSet.load(await iconThemePath(path), () => tree.update());
+    } catch (error) {
+      fail(`Could not load the icon theme: ${(error as Error).message ?? error}`);
+    }
+  }
+  if (id !== iconRequest) return;
+  tree.iconSet = set && {
+    hidesArrows: set.hidesArrows,
+    html: (name, folder, open) => set.html(name, folder, open, theme.type === 'light'),
+  };
+  tree.update();
+}
+
+async function importIconTheme() {
+  const path = await open({ filters: [{ name: 'VS Code icon theme', extensions: ['json', 'jsonc'] }] });
+  if (!path) return;
+  try {
+    // Only a file that loads is remembered.
+    await IconSet.load(path, () => {});
+  } catch (error) {
+    fail(`Could not import the icon theme: ${(error as Error).message ?? error}`);
+    return;
+  }
+  setSettings({ ...settings, iconTheme: path }, 'iconTheme');
+}
+
 function setSettings(next: Settings, changed: keyof Settings) {
+  const icons = settings.iconTheme;
   settings = loadSettings(next);
+  if (settings.iconTheme !== icons) void applyIconTheme();
   store('settings', settings);
   applyStyle();
   if (changed === 'showAllFiles' || changed === 'colors') {
@@ -391,6 +431,7 @@ const settingsPage = new SettingsPage($('settings'), {
   },
   pickTheme,
   importTheme: () => void importTheme(),
+  importIconTheme,
 });
 
 let chord = false;
@@ -528,6 +569,7 @@ async function start() {
     }
   });
 
+  await applyIconTheme();
   sidebarWidth(stored('sidebar-width', 240));
   showSidebar(stored('sidebar', true));
   // With a file on the command line, reuse the last folder only if the file is inside it.

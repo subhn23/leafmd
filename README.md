@@ -10,7 +10,7 @@ A lightweight Markdown viewer with VS Code themes and A4 printing. Built with Ta
 - Text diagrams keep their alignment on screen and shrink to fit the printed page
 - Bundled VS Code themes, plus import of `.json` / `.jsonc` theme files (`.tmTheme` is not supported)
 - A4 portrait or landscape, with preview, margin presets and page numbers
-- Folder explorer that follows changes on disk
+- Folder explorer that follows changes on disk, with VS Code file icon themes (installed ones are found automatically, or import the theme's `.json` file)
 - Reloads when the file changes
 
 ## Install
