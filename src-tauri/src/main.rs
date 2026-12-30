@@ -132,6 +132,26 @@ fn watch_file(path: String, window: WebviewWindow, state: State<Watch>) -> Resul
 }
 
 #[derive(serde::Serialize)]
+struct Font {
+    name: String,
+    mono: bool,
+}
+
+/// Installed font families, for the settings page.
+#[tauri::command]
+async fn list_fonts() -> Vec<Font> {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    let mut families = std::collections::BTreeMap::new();
+    for face in db.faces() {
+        if let Some((name, _)) = face.families.first() {
+            *families.entry(name.clone()).or_insert(false) |= face.monospaced;
+        }
+    }
+    families.into_iter().map(|(name, mono)| Font { name, mono }).collect()
+}
+
+#[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DirEntry {
     name: String,
@@ -214,6 +234,7 @@ fn main() {
             read_image,
             watch_file,
             list_dir,
+            list_fonts,
             is_dir,
             watch_folder,
             pdf::export_pdf,

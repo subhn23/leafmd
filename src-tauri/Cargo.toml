@@ -1,6 +1,6 @@
 [package]
 name = "leafmd"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Lightweight Markdown viewer with A4 printing"
@@ -15,6 +15,7 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 base64 = "0.22"
 notify = "8"
+fontdb = "0.24"
 
 [profile.release]
 codegen-units = 1

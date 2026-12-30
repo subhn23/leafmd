@@ -1,13 +1,17 @@
 import { invoke } from '@tauri-apps/api/core';
 import { bundledLanguages, createHighlighter, createJavaScriptRegexEngine, type Highlighter } from 'shiki';
 import { renderMarkdown } from './markdown';
-import type { VsTheme } from './theme';
+import { cssVars, type VsTheme } from './theme';
+import { CODE_SAMPLE, MARKDOWN_SAMPLE, elementColors } from './elements';
+import type { Colors } from './settings';
 
 export interface ActiveTheme {
   /** Name registered with the highlighter. */
   id: string;
   type: 'light' | 'dark';
   colors: Record<string, string | undefined>;
+  /** Colors for headings, bold text and so on. */
+  elements: Colors;
 }
 
 let highlighter: Highlighter | undefined;
@@ -42,7 +46,13 @@ export async function activateTheme(choice: string | VsTheme): Promise<ActiveThe
   const colors = typeof choice === 'string'
     ? { 'editor.background': theme.bg, 'editor.foreground': theme.fg, ...theme.colors }
     : choice.colors;
-  return { id, type: theme.type, colors };
+  await h.loadLanguage('markdown', 'javascript');
+  const tokens = (text: string, lang: 'markdown' | 'javascript') => h.codeToTokensBase(text, { lang, theme: id as any }).flat();
+  const vars = cssVars(colors, theme.type);
+  const elements = elementColors(
+    tokens(MARKDOWN_SAMPLE, 'markdown'), tokens(CODE_SAMPLE, 'javascript'), vars['--bg'], vars['--fg'], vars['--link'],
+  );
+  return { id, type: theme.type, colors, elements };
 }
 
 async function drawDiagrams(root: DocumentFragment, theme: ActiveTheme) {
@@ -66,6 +76,13 @@ async function drawDiagrams(root: DocumentFragment, theme: ActiveTheme) {
   }
 }
 
+/** Text drawings must never wrap, and need tight lines so vertical strokes join. */
+export function isDiagram(lang: string, text: string): boolean {
+  if (/^(ascii|diagram|ditaa|art|tree)$/.test(lang)) return true;
+  if (lang && !/^(text|txt|plaintext)$/.test(lang)) return false;
+  return /[\u2500-\u259F]/.test(text) || (text.match(/\+-{2,}|-{2,}\+|-{2,}>|<-{2,}|^\s*\|.*\|\s*$/gm)?.length ?? 0) >= 2;
+}
+
 async function highlight(root: DocumentFragment, theme: ActiveTheme) {
   const h = await getHighlighter();
   for (const code of root.querySelectorAll('pre > code')) {
@@ -81,6 +98,10 @@ async function highlight(root: DocumentFragment, theme: ActiveTheme) {
     holder.innerHTML = h.codeToHtml(text, { lang, theme: theme.id });
     const pre = holder.content.firstElementChild as HTMLElement;
     pre.style.removeProperty('background-color');
+    if (isDiagram(name, text)) {
+      pre.classList.add('ascii');
+      pre.dir = 'ltr';
+    }
     // Short blocks stay on one printed page; long ones may split.
     if (text.split('\n').length <= 30) pre.classList.add('keep');
     code.parentElement!.replaceWith(pre);

@@ -13,6 +13,9 @@ import { bundledThemesInfo } from 'shiki';
 import { activateTheme, buildDocument, settled, type ActiveTheme } from './render';
 import { cssVars, loadVsCodeTheme, resolvePath, type VsTheme } from './theme';
 import { slugify } from './markdown';
+import { loadSettings, settingsVars, type ElementKey, type Settings } from './settings';
+import { SettingsPage } from './settings-page';
+import { toHex } from './elements';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const content = $('content');
@@ -38,14 +41,19 @@ let docPath = '';
 let source = '';
 let theme: ActiveTheme;
 let renderId = 0;
+let settings: Settings = loadSettings(stored('settings', null));
+
+/** Colors and preferences as CSS variables. Cheap, so it needs no re-rendering. */
+function applyStyle(using: ActiveTheme = theme) {
+  const vars = { ...cssVars(using.colors, using.type), ...settingsVars(settings, using.type, using.elements) };
+  for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value);
+  document.documentElement.style.colorScheme = using.type;
+  document.documentElement.dataset.theme = using.type;
+}
 
 async function render(using: ActiveTheme = theme) {
   const id = ++renderId;
-  for (const [name, value] of Object.entries(cssVars(using.colors, using.type))) {
-    document.documentElement.style.setProperty(name, value);
-  }
-  document.documentElement.style.colorScheme = using.type;
-  document.documentElement.dataset.theme = using.type;
+  applyStyle(using);
   if (!docPath) {
     content.innerHTML = '<p class="empty">Open a Markdown file, or drop one here.</p>';
     return;
@@ -138,6 +146,7 @@ function scheduleFolderRefresh(changed: string[]) {
 
 let reloadTimer: number | undefined;
 function scheduleReload() {
+  if (!settings.liveReload) return;
   clearTimeout(reloadTimer);
   reloadTimer = window.setTimeout(() => {
     // Queued behind print jobs, so a save cannot swap the theme mid-print.
@@ -163,6 +172,7 @@ async function applyTheme(value: string, remember: boolean) {
   }
   if (remember) store('theme', value);
   await render();
+  settingsPage.draw();
 }
 
 const IMPORT = 'Import VS Code theme file…';
@@ -219,6 +229,20 @@ const printOptions = (): PrintOptions => ({
   light: chosen('print-colors') === 'light',
 });
 
+/** Shrinks text drawings until their longest line fits the paper, since they cannot wrap. */
+function fitDiagrams(o: PrintOptions) {
+  const pageMm = (o.landscape ? 297 : 210) - 2 * o.margin;
+  // Page width in CSS pixels, less the padding of the block.
+  const room = (pageMm * 96) / 25.4 - 36;
+  const pen = document.createElement('canvas').getContext('2d')!;
+  for (const pre of content.querySelectorAll<HTMLElement>('pre.ascii')) {
+    pen.font = `100px ${getComputedStyle(pre.querySelector('code') ?? pre).fontFamily}`;
+    const longest = Math.max(...(pre.textContent ?? '').split('\n').map((line) => pen.measureText(line).width));
+    const normal = (settings.printFontSize * 0.9 * 96) / 72;
+    pre.style.setProperty('--fit', `${Math.min(normal, (room / longest) * 100 * 0.98)}px`);
+  }
+}
+
 /** Puts the page into its print form and returns a function that restores it. */
 async function preparePrint(o: PrintOptions): Promise<() => Promise<void>> {
   const printing = o.light ? await activateTheme(PRINT_THEME) : theme;
@@ -234,6 +258,7 @@ async function preparePrint(o: PrintOptions): Promise<() => Promise<void>> {
   const closed = [...content.querySelectorAll('details:not([open])')] as HTMLDetailsElement[];
   closed.forEach((d) => { d.open = true; });
   await settled(content);
+  fitDiagrams(o);
   return async () => {
     closed.forEach((d) => { d.open = false; });
     await render();
@@ -282,8 +307,18 @@ function alertInPanel(text: string) {
   preview.srcdoc = `<p style="font-family:sans-serif">${text.replace(/[<&]/g, '')}</p>`;
 }
 
+function printDefaults() {
+  const value = (id: string, v: string) => { ($(id) as HTMLElement & { value: string }).value = v; };
+  value('orientation', settings.printOrientation);
+  value('margins', settings.printMargin);
+  value('print-colors', settings.printColors);
+  ($('numbers') as HTMLElement & { checked: boolean }).checked = settings.printNumbers;
+}
+
 async function showPrintPanel() {
   if (!docPath) return;
+  settingsPage.close();
+  if (panel.hidden) printDefaults();
   preview.removeAttribute('srcdoc');
   panel.hidden = false;
   await refreshPreview();
@@ -336,9 +371,34 @@ content.addEventListener('click', (event) => {
 });
 content.addEventListener('auxclick', (event) => event.preventDefault());
 
+function setSettings(next: Settings, changed: keyof Settings) {
+  settings = loadSettings(next);
+  store('settings', settings);
+  applyStyle();
+  if (changed === 'showAllFiles' || changed === 'colors') {
+    explorer.showAll = settings.showAllFiles;
+    void explorer.refresh();
+  }
+}
+
+const settingsPage = new SettingsPage($('settings'), {
+  get: () => settings,
+  set: setSettings,
+  themeType: () => theme.type,
+  themeColor: (key) => {
+    const fallback = key === 'mark' ? '#ffd54a' : key === 'link' ? cssVars(theme.colors, theme.type)['--link'] : cssVars(theme.colors, theme.type)['--fg'];
+    return theme.elements[key as ElementKey] ?? toHex(fallback) ?? '#808080';
+  },
+  pickTheme,
+  importTheme: () => void importTheme(),
+});
+
 let chord = false;
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') panel.hidden = true;
+  if (event.key === 'Escape') {
+    if (!panel.hidden) panel.hidden = true;
+    else settingsPage.close();
+  }
   if (!event.ctrlKey) return;
   const key = event.key.toLowerCase();
   if (key === 'control') return;
@@ -350,7 +410,7 @@ window.addEventListener('keydown', (event) => {
   }
   chord = key === 'k';
   const actions: Record<string, () => unknown> = {
-    k: () => {}, o: pickFile, p: showPrintPanel, b: toggleSidebar,
+    k: () => {}, o: pickFile, p: showPrintPanel, b: toggleSidebar, ',': () => settingsPage.toggle(),
     '=': () => zoom(0.1), '+': () => zoom(0.1), '-': () => zoom(-0.1), '0': () => zoom(null),
   };
   if (actions[key]) { event.preventDefault(); void actions[key](); }
@@ -365,6 +425,7 @@ onClick('theme', pickTheme);
 onClick('zoom-in', () => zoom(0.1));
 onClick('zoom-out', () => zoom(-0.1));
 onClick('print', showPrintPanel);
+onClick('settings-button', () => settingsPage.toggle());
 onClick('refresh', () => explorer.refresh());
 onClick('collapse', () => explorer.collapse());
 onClick('save-pdf', savePdf);
@@ -431,6 +492,7 @@ async function start() {
   dressChrome();
   showRecent();
   zoom(0);
+  explorer.showAll = settings.showAllFiles;
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   let wanted = stored('theme', dark ? 'github-dark' : 'github-light');
   if (args.exportPdf) wanted = PRINT_THEME;
@@ -444,7 +506,10 @@ async function start() {
       if (args.theme) {
         theme = await activateTheme(/\.jsonc?$/i.test(args.theme) ? await loadVsCodeTheme(args.theme, read) : args.theme);
       }
-      await exportPdf(args.exportPdf, { landscape: args.landscape, margin: 18, numbers: true, light: !args.theme });
+      await exportPdf(args.exportPdf, {
+        landscape: args.landscape || settings.printOrientation === 'landscape',
+        margin: Number(settings.printMargin), numbers: settings.printNumbers, light: !args.theme,
+      });
       await invoke('exit_app', { code: 0, message: null });
     } catch (error) {
       await invoke('exit_app', { code: 1, message: String(error) });
@@ -468,7 +533,7 @@ async function start() {
   // With a file on the command line, reuse the last folder only if the file is inside it.
   const last = stored<string>('folder', '');
   const folder = args.folder
-    ?? (last && (!args.file || isInside(args.file, last)) ? last : null);
+    ?? (settings.reopenFolder && last && (!args.file || isInside(args.file, last)) ? last : null);
   if (folder) await openFolder(folder);
   if (args.file) await openFile(args.file);
 }

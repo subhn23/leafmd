@@ -5,7 +5,7 @@ import './vendor/sutra-ui/src/overlays.js';
 import './vendor/sutra-ui/src/navigation.js';
 import {
   ChevronDown, ChevronRight, ChevronsDownUp, Copy, File, FileCode, FileImage, FileText, FolderClosed, FolderOpen,
-  History, Minus, PanelLeft, Palette, Printer, RefreshCw, Save, Square, X, ZoomIn, ZoomOut, createElement,
+  History, Minus, PanelLeft, Palette, Printer, RefreshCw, Save, Settings, Square, X, ZoomIn, ZoomOut, createElement,
   type IconNode,
 } from 'lucide';
 
@@ -13,7 +13,7 @@ const ICONS = {
   'chevron-down': ChevronDown, 'chevron-right': ChevronRight, collapse: ChevronsDownUp, restore: Copy,
   file: File, code: FileCode, image: FileImage, text: FileText, folder: FolderClosed, 'folder-open': FolderOpen,
   history: History, minimize: Minus, sidebar: PanelLeft, palette: Palette, print: Printer, refresh: RefreshCw,
-  save: Save, maximize: Square, close: X, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,
+  save: Save, settings: Settings, maximize: Square, close: X, 'zoom-in': ZoomIn, 'zoom-out': ZoomOut,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof ICONS;

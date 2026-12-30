@@ -44,3 +44,12 @@ describe('in-page links', () => {
     expect(out.querySelector('a')?.getAttribute('href')).toBe('#user-content-my-title');
   });
 });
+
+describe('highlighting', () => {
+  it('renders ==marks== and GitHub alerts', () => {
+    const out = html('a ==key== point\n\n> [!IMPORTANT]\n> Read **this**.');
+    expect(out.querySelector('mark')?.textContent).toBe('key');
+    expect(out.querySelector('blockquote.alert-important .alert-title')?.textContent).toBe('Important');
+    expect(out.textContent).not.toContain('[!');
+  });
+});

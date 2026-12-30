@@ -1,0 +1,60 @@
+# Push a tag such as v0.2.0 to build the Windows installer and publish a release.
+# Running it by hand only builds the installer and keeps it as an artifact.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Check that the tag matches the app version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for found in \
+            "$(node -p "require('./package.json').version")" \
+            "$(node -p "require('./src-tauri/tauri.conf.json').version")" \
+            "$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"
+          do
+            if [ "$found" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $found"
+              exit 1
+            fi
+          done
+
+      - run: npm ci
+      - run: npm test
+      # The Rust tests need the built frontend to exist.
+      - run: npm run build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: npx tauri build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/nsis/*-setup.exe \
+            --title "LeafMD $GITHUB_REF_NAME" --generate-notes --verify-tag

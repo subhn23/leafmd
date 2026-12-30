@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it';
 import anchor from 'markdown-it-anchor';
 import footnote from 'markdown-it-footnote';
 import taskLists from 'markdown-it-task-lists';
+import mark from 'markdown-it-mark';
 import katexPlugin from '@vscode/markdown-it-katex';
 import DOMPurify from 'dompurify';
 
@@ -14,12 +15,29 @@ const md = new MarkdownIt({ html: true, linkify: true })
   .use(anchor, { slugify })
   .use(footnote)
   .use(taskLists)
+  .use(mark)
   .use((katexPlugin as any).default ?? katexPlugin, { throwOnError: false, enableFencedBlocks: true });
 
 // Each block picks its own direction, so right-to-left scripts read correctly.
 const DIRECTED = new Set(['paragraph_open', 'heading_open', 'list_item_open', 'blockquote_open', 'th_open', 'td_open', 'bullet_list_open', 'ordered_list_open', 'table_open']);
 md.core.ruler.push('dir_auto', (state) => {
   for (const token of state.tokens) if (DIRECTED.has(token.type)) token.attrSet('dir', 'auto');
+});
+
+// GitHub alerts: a quote starting with [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION].
+md.core.ruler.after('block', 'alerts', (state) => {
+  const tokens = state.tokens;
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    if (tokens[i].type !== 'blockquote_open' || tokens[i + 2].type !== 'inline') continue;
+    const found = /^\[!(note|tip|important|warning|caution)\][ \t]*(\n|$)/i.exec(tokens[i + 2].content);
+    if (!found) continue;
+    const kind = found[1].toLowerCase();
+    tokens[i].attrJoin('class', `alert alert-${kind}`);
+    tokens[i + 2].content = tokens[i + 2].content.slice(found[0].length);
+    const title = new state.Token('html_block', '', 0);
+    title.content = `<p class="alert-title">${kind[0].toUpperCase()}${kind.slice(1)}</p>`;
+    tokens.splice(i + 1, 0, title);
+  }
 });
 
 DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {

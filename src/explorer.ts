@@ -18,6 +18,8 @@ export function folderPath(path: string): string {
 
 export class Explorer {
   root = '';
+  /** When false, only folders and Markdown files are listed. */
+  showAll = true;
 
   constructor(
     private tree: LeafTree,
@@ -42,7 +44,7 @@ export class Explorer {
 
   private async read(path: string): Promise<TreeNode[]> {
     const entries = await invoke<DirEntry[]>('list_dir', { path });
-    return entries.map((e) => ({ id: e.path, label: e.name, folder: e.isDir, openable: !e.isDir && isMarkdown(e.name) }));
+    return entries.filter((e) => this.showAll || e.isDir || isMarkdown(e.name)).map((e) => ({ id: e.path, label: e.name, folder: e.isDir, openable: !e.isDir && isMarkdown(e.name) }));
   }
 
   private reading = new Set<string>();
