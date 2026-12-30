@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeafMD</title>
+</head>
+<body>
+  <header id="titlebar" data-tauri-drag-region>
+    <div class="group">
+      <su-icon-button id="toggle-sidebar" label="Toggle sidebar" title="Sidebar (Ctrl+B)" data-icon="sidebar"></su-icon-button>
+      <su-icon-button id="open" label="Open file" title="Open file (Ctrl+O)" data-icon="text"></su-icon-button>
+      <su-icon-button id="open-folder" label="Open folder" title="Open folder (Ctrl+K Ctrl+O)" data-icon="folder-open"></su-icon-button>
+      <su-menu id="recent"><su-icon-button slot="trigger" label="Recent files" title="Recent files" data-icon="history"></su-icon-button></su-menu>
+    </div>
+    <span id="title" data-tauri-drag-region>LeafMD</span>
+    <div class="group">
+      <su-icon-button id="theme" label="Color theme" title="Color theme (Ctrl+K Ctrl+T)" data-icon="palette"></su-icon-button>
+      <su-icon-button id="zoom-out" label="Zoom out" title="Zoom out (Ctrl+-)" data-icon="zoom-out"></su-icon-button>
+      <su-icon-button id="zoom-in" label="Zoom in" title="Zoom in (Ctrl++)" data-icon="zoom-in"></su-icon-button>
+      <su-icon-button id="print" label="Print" title="Print (Ctrl+P)" data-icon="print"></su-icon-button>
+    </div>
+    <div class="group window">
+      <su-icon-button id="win-min" label="Minimize" data-icon="minimize"></su-icon-button>
+      <su-icon-button id="win-max" label="Maximize" data-icon="maximize"></su-icon-button>
+      <su-icon-button id="win-close" label="Close" data-icon="close"></su-icon-button>
+    </div>
+  </header>
+
+  <div id="workspace">
+    <aside id="sidebar" aria-label="Explorer">
+      <div class="side-head">
+        <span id="folder-name">Explorer</span>
+        <su-icon-button id="refresh" label="Refresh" title="Refresh" data-icon="refresh"></su-icon-button>
+        <su-icon-button id="collapse" label="Collapse all" title="Collapse all" data-icon="collapse"></su-icon-button>
+      </div>
+      <div id="tree-scroll">
+        <leaf-tree id="tree"></leaf-tree>
+        <div id="no-folder">
+          <p>No folder is open.</p>
+          <su-button id="choose-folder">Open folder</su-button>
+        </div>
+      </div>
+    </aside>
+    <div id="sash" role="separator" aria-orientation="vertical"></div>
+    <div id="scroller"><main id="content" class="markdown"></main></div>
+  </div>
+
+  <aside id="print-panel" hidden>
+    <div class="options">
+      <su-select id="orientation" label="Orientation" options='[["portrait","Portrait"],["landscape","Landscape"]]' value="portrait"></su-select>
+      <su-select id="margins" label="Margins" options='[["10","Narrow"],["18","Normal"],["25","Wide"]]' value="18"></su-select>
+      <su-select id="print-colors" label="Colors" options='[["light","Light (saves ink)"],["screen","Match screen theme"]]' value="light"></su-select>
+      <su-checkbox id="numbers" checked>Page numbers</su-checkbox>
+      <span id="print-status" role="status"></span>
+      <su-button id="save-pdf" data-button-icon="save">Save PDF</su-button>
+      <su-button id="system-print" kind="tertiary" data-button-icon="print">Print…</su-button>
+      <su-button id="close-print" kind="ghost" data-button-icon="close">Close</su-button>
+    </div>
+    <iframe id="preview" title="A4 preview"></iframe>
+  </aside>
+
+  <leaf-palette id="palette"></leaf-palette>
+  <style id="page-style"></style>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
